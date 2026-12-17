@@ -134,7 +134,9 @@
     var wide = vw > 980;
     certPxBase = wide
       ? Math.min(vw * 0.29, vh * 0.62 * 0.7075, 430)
-      : Math.min(vw * 0.84, vh * 0.52 * 0.7075, 430);
+      : (vw <= 720
+        ? Math.min(vw * 0.82, vh * 0.46 * 0.7075, 430)
+        : Math.min(vw * 0.84, vh * 0.52 * 0.7075, 430));
     certPx = certPxBase;
     DIST = 900;
     FOCAL = DIST * certPx / CERT_W;
@@ -730,6 +732,11 @@
 
   /* ---------------- 背景展示墙 ---------------- */
   function drawWall(t) {
+    /* 手机屏幕放不开展示墙，改为纯净全息台，索引条承担浏览 */
+    if (vw <= 720) {
+      for (var zi = 0; zi < WALL.length; zi++) WALL[zi].p = null;
+      return;
+    }
     var list = WALL.slice().sort(function (a, b) { return b.z - a.z; });
 
     /* 托架线（每层各自延伸到本层最外侧卡片） */
@@ -1109,6 +1116,15 @@
       ELS[i].classList.toggle("is-on", i === cur);
       ELS[i].classList.toggle("is-off", isDimmed(i));
     }
+    /* 手机端索引条可横滑：把当前项滚到中间 */
+    var rail = $("#index"), el = ELS[cur];
+    if (rail && el && rail.scrollWidth > rail.clientWidth + 4) {
+      var target = el.offsetLeft - rail.clientWidth / 2 + el.offsetWidth / 2;
+      if (rail.scrollTo) {
+        try { rail.scrollTo({ left: target, behavior: "smooth" }); }
+        catch (e) { rail.scrollLeft = target; }
+      } else rail.scrollLeft = target;
+    }
   }
   function paintLock() {
     var box = $("#lockInfo");
@@ -1171,8 +1187,9 @@
     document.body.classList.remove("is-drag");
     var dx = drag.dx;
     drag.dx = 0;
-    if (dx < -64) { step(1); return; }
-    if (dx > 64) { step(-1); return; }
+    var TH = vw <= 720 ? 42 : 64;
+    if (dx < -TH) { step(1); return; }
+    if (dx > TH) { step(-1); return; }
     if (!drag.moved && live && !recOpen && !HM.on && lastQuad && pointInQuad(e.clientX, e.clientY, lastQuad)) {
       openRec(cur);
     }
@@ -1659,6 +1676,18 @@
         st.ty = CY + (Math.random() - 0.5) * 14;
         st.sw = 1;
         HM.stars.push(st);
+      }
+    }
+    if (!HM.stars.length) {
+      /* 手机端无展示墙：从证书四周化作星辰 */
+      for (var wr = 0; wr < 126; wr++) {
+        var ar = Math.random() * Math.PI * 2;
+        var rr2 = certPx * (0.58 + Math.random() * 0.34);
+        var sr = hmStar(CX + Math.cos(ar) * rr2 * 1.06, CY + Math.sin(ar) * rr2 * 1.26, k++);
+        sr.tx = CX + (Math.random() - 0.5) * 14;
+        sr.ty = CY + (Math.random() - 0.5) * 14;
+        sr.sw = 1;
+        HM.stars.push(sr);
       }
     }
     for (var m = 0; m < 26; m++) {

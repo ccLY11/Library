@@ -1253,3 +1253,146 @@ svg { display: block; }
   .hprompt b { font-size: 13px; letter-spacing: .12em; }
   .hprompt em { display: none; }
 }
+
+/* ================= 移动端重排版（phones） ================= */
+@media (max-width: 720px) {
+  :root { --pad: 14px; }
+
+  /* —— 顶部品牌压缩，手部按钮改为右上角圆形图标 —— */
+  .hud__id--tl {
+    top: calc(env(safe-area-inset-top, 0px) + 12px);
+    left: var(--pad);
+    right: 64px;
+    gap: 9px;
+  }
+  .hud__id--tl .sigil { width: 27px; height: 27px; }
+  .hud__title { font-size: 16.5px; letter-spacing: .1em; }
+  .hud__org {
+    font-size: 9.5px;
+    letter-spacing: .02em;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 100%;
+  }
+  .hud__sys { display: none; }
+
+  .handbtn {
+    top: calc(env(safe-area-inset-top, 0px) + 10px);
+    right: var(--pad);
+    left: auto;
+    transform: none;
+    width: 42px;
+    height: 42px;
+    padding: 0;
+    border-radius: 50%;
+    justify-content: center;
+    gap: 0;
+  }
+  .handbtn svg { width: 20px; height: 20px; }
+  .handbtn__tx { display: none; }
+
+  /* —— 筛选：单行横滑、34px 触控高度 —— */
+  .hud__flt {
+    top: calc(env(safe-area-inset-top, 0px) + 62px);
+    left: var(--pad);
+    right: var(--pad);
+  }
+  .hud__flt .cap { font-size: 8px; margin-bottom: 5px; }
+  .flt {
+    display: flex;
+    flex-wrap: nowrap;
+    gap: 8px;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    padding: 1px 0 3px;
+  }
+  .flt::-webkit-scrollbar { display: none; }
+  .chip { flex: 0 0 auto; height: 34px; padding: 0 15px; font-size: 12px; }
+  .hud__tip { display: none; }
+
+  /* —— 底部藏品信息：两行精简 —— */
+  .hud__lock {
+    left: var(--pad);
+    right: var(--pad);
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 116px);
+  }
+  .hud__lockid { font-size: 8.5px; letter-spacing: .1em; }
+  .hud__lockname { font-size: 15px; letter-spacing: .06em; margin-top: 2px; }
+  .hud__locksub {
+    display: block;
+    font-size: 9.5px;
+    line-height: 1.5;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* —— 防伪核验：整行、42px 触控 —— */
+  .hud__vfy {
+    left: var(--pad);
+    right: var(--pad);
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 62px);
+  }
+  .hud__vfy .cap { display: none; }
+  .vfy { gap: 8px; }
+  .vfy input { height: 42px; font-size: 12px; letter-spacing: .1em; }
+  .vfy button { height: 42px; padding: 0 18px; font-size: 12px; }
+  .vfy__msg { display: none; }
+
+  /* —— 索引条：横滑、可点区域加大 —— */
+  .hud__idx {
+    height: calc(56px + env(safe-area-inset-bottom, 0px));
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+  .hud__idx::-webkit-scrollbar { display: none; }
+  .hud__idx .idx { min-width: 42px; }
+  .hud__idx .idx b { font-size: 9.5px; }
+
+  /* —— 触控与手势 —— */
+  #stage { touch-action: none; }
+
+  /* —— 手部模式：手机端隐藏索引条与信息条，留出镜头 —— */
+  .is-handon .hud__idx,
+  .is-handon .hud__lock,
+  .is-handon .hud__vfy { opacity: 0; pointer-events: none; }
+  .is-handon .hand { bottom: calc(env(safe-area-inset-bottom, 0px) + 96px); }
+  .is-handon .hprompt { bottom: calc(env(safe-area-inset-bottom, 0px) + 30px); }
+
+  /* —— 档案层：贴边 + 安全区 —— */
+  .rec__box {
+    padding-top: calc(env(safe-area-inset-top, 0px) + 10px);
+    padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 10px);
+  }
+  .rec__paper { max-width: min(100%, calc((100vh - 250px) * 0.707)); }
+  .rec__ctrl button { min-width: 44px; min-height: 44px; }
+
+  /* —— 启动页字号 —— */
+  .boot__l2 { font-size: clamp(30px, 9vw, 42px); }
+  .boot__l1 { font-size: 10px; letter-spacing: .1em; }
+  .boot__l3 { font-size: 8px; }
+}
+
+@media (max-width: 380px) {
+  .hud__title { font-size: 15px; }
+  .chip { height: 32px; padding: 0 12px; font-size: 11.5px; }
+  .hud__idx .idx { min-width: 38px; }
+}
+
+@media (max-width: 720px) {
+  /* 手机端没有键盘：去掉 ESC 提示，换成可感知的返回说明 */
+  .rec__x i { display: none; }
+  .rec__x { min-width: 64px; min-height: 40px; }
+  #rHint { display: none; }
+  .rec__nav { justify-content: space-between; }
+  .rec__nav button {
+    min-height: 44px;
+    padding: 0 14px;
+    flex: 1 1 0;
+  }
+  .rec__nav button:last-child { text-align: right; justify-content: flex-end; }
+}
