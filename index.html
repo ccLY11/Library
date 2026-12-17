@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#06070a" />
+<meta name="description" content="辽宁理工学院 计算机与人工智能学院 · 荣誉藏品馆：14 件学科竞赛证书以三维档案节点形式存档，可核验、可检索。" />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%2306070a'/%3E%3Cpath d='M16 4 27 10.2v11.6L16 28 5 21.8V10.2L16 4Z' fill='none' stroke='%23c9a86b' stroke-width='1.4'/%3E%3Ccircle cx='16' cy='16' r='2.6' fill='%23c9a86b'/%3E%3C/svg%3E" />
+<title>荣誉藏品馆 · 空间档案终端 — 辽宁理工学院 计算机与人工智能学院</title>
+<link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+
+<!-- ======== 三维舞台 ======== -->
+<canvas id="stage" aria-label="证书三维档案空间"></canvas>
+<div class="fx fx--grain" aria-hidden="true"></div>
+<div class="fx fx--scan" aria-hidden="true"></div>
+<div class="fx fx--vig" aria-hidden="true"></div>
+<div class="fx fx--frame" aria-hidden="true"></div>
+
+<!-- ======== HUD ======== -->
+<div class="hud" id="hud">
+
+  <header class="hud__id hud__id--tl">
+    <span class="sigil" aria-hidden="true">
+      <svg viewBox="0 0 40 40" fill="none">
+        <path d="M20 3 35 11.5v17L20 37 5 28.5v-17L20 3Z" stroke="currentColor" stroke-width=".9" opacity=".55"/>
+        <path d="M20 9 29.6 14.6v10.8L20 31 10.4 25.4V14.6L20 9Z" stroke="currentColor" stroke-width=".7" opacity=".8"/>
+        <circle cx="20" cy="20" r="2.6" fill="currentColor"/>
+        <path d="M20 3v6M20 31v6M5 11.5 10.4 14.6M29.6 25.4 35 28.5" stroke="currentColor" stroke-width=".7" opacity=".4"/>
+      </svg>
+    </span>
+    <div class="hud__idtxt">
+      <p class="hud__title">荣誉藏品馆</p>
+      <p class="hud__org">辽宁理工学院 · 计算机与人工智能学院</p>
+      <p class="hud__sys"><i></i>SPATIAL ARCHIVE TERMINAL · LINK ESTABLISHED</p>
+    </div>
+  </header>
+
+  <section class="hud__tel hud__id--tr" aria-label="系统遥测">
+    <p class="cap">TELEMETRY</p>
+    <div class="tel">
+      <div class="tel__cell tel__cell--wide"><b id="tDepth">01/14</b><span>RECORD</span></div>
+      <div class="tel__cell"><b id="tNodes">14</b><span>TOTAL</span></div>
+      <div class="tel__cell"><b id="tFps">60</b><span>FPS</span></div>
+      <div class="tel__cell tel__cell--wide"><b id="tClock">00:00:00</b><span>LOCAL</span></div>
+    </div>
+  </section>
+
+  <aside class="hud__flt hud__id--ml" aria-label="级别筛选">
+    <p class="cap">FILTER · 级别</p>
+    <div class="flt" id="filters">
+      <button type="button" class="chip is-on" data-level="all">全部<span>14</span></button>
+      <button type="button" class="chip" data-level="国家级">国家级<span>09</span></button>
+      <button type="button" class="chip" data-level="省级">省级<span>05</span></button>
+    </div>
+    <p class="hud__tip">拖拽环绕 · 滚轮推拉<br />← → 飞行切换 · ENTER 打开</p>
+  </aside>
+
+  <div class="hud__lock" id="lockInfo">
+    <p class="hud__lockid"><i>LOCK</i><span id="lockId">CIAC-2026-0148</span></p>
+    <p class="hud__lockname" id="lockName">李明轩</p>
+    <p class="hud__locksub" id="lockSub">全国青少年人工智能创新挑战赛 · 一等奖</p>
+  </div>
+
+  <aside class="hud__read hud__id--mr" id="readout" aria-label="档案详情">
+    <p class="cap">RECORD DETAIL · 档案详情</p>
+    <dl class="read" id="rdList"></dl>
+    <p class="read__code"><span>VERIFY CODE</span><b id="rdCode">————</b></p>
+  </aside>
+
+  <div class="hud__idx hud__id--bc" id="index" aria-label="藏品索引"></div>
+
+  <button class="handbtn" id="handBtn" type="button" aria-pressed="false">
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M9.2 11.4V4.7a1.25 1.25 0 0 1 2.5 0v5.3M11.7 10V3.4a1.25 1.25 0 0 1 2.5 0V10M14.2 10.2V5.2a1.25 1.25 0 0 1 2.5 0v6.4M16.7 11.6V7.6a1.25 1.25 0 0 1 2.5 0v9.6a4.9 4.9 0 0 1-4.9 4.9h-1.4a5 5 0 0 1-4.2-2.3l-2.5-3.9a1.35 1.35 0 0 1 2.2-1.5l1.3 1.5" />
+    </svg>
+    <span class="handbtn__tx"><b id="handBtnTx">手部识别模式</b><i>HAND TRACK · 4 GESTURES</i></span>
+  </button>
+
+  <aside class="hand" id="handPanel" hidden>
+    <ol class="hand__steps" id="handSteps">
+      <li class="hstep"><b>01</b><span>OK</span></li>
+      <li class="hstep"><b>02</b><span>握拳</span></li>
+      <li class="hstep"><b>03</b><span>摊掌</span></li>
+      <li class="hstep"><b>04</b><span>数字 1</span></li>
+    </ol>
+    <div class="hand__cam">
+      <video id="handVideo" playsinline muted autoplay></video>
+      <canvas id="handSkel" width="480" height="360"></canvas>
+      <p class="hand__badge"><i></i><span id="handBadge">CAMERA · 待启动</span></p>
+    </div>
+    <div class="hand__sim" id="handSim">
+      <span class="cap">手动触发</span>
+      <button type="button" data-g="ok">OK</button>
+      <button type="button" data-g="fist">握拳</button>
+      <button type="button" data-g="palm">摊掌</button>
+      <button type="button" data-g="one">数字 1</button>
+    </div>
+  </aside>
+
+  <p class="hprompt" id="handPrompt" hidden>
+    <i aria-hidden="true"></i>
+    <span><b id="hPromptTx">请比出 OK 手势</b><em id="hPromptSub">STEP 01 / 04</em></span>
+  </p>
+
+  <form class="hud__vfy hud__id--br" id="verifyForm" autocomplete="off">
+    <p class="cap">VERIFY · 防伪核验</p>
+    <div class="vfy">
+      <input id="vInput" type="text" inputmode="text" placeholder="A7F2-9C31-8E64" aria-label="输入防伪码或馆藏编号" />
+      <button type="submit" aria-label="核验">核验</button>
+    </div>
+    <p class="vfy__msg" id="vRes">输入纸面右下角 12 位防伪码，或馆藏编号。</p>
+  </form>
+
+</div>
+
+<!-- ======== 启动序列 ======== -->
+<div class="boot" id="boot">
+  <div class="boot__inner">
+    <div class="boot__head">
+      <span class="boot__mark" aria-hidden="true"></span>
+      <p class="boot__l1">辽宁理工学院 · 计算机与人工智能学院</p>
+      <h1 class="boot__l2">荣誉藏品馆</h1>
+      <p class="boot__l3">SPATIAL ARCHIVE TERMINAL · 空间档案终端</p>
+    </div>
+    <div class="boot__log" id="bootLog" aria-live="polite"></div>
+    <div class="boot__bar"><i id="bootBar"></i></div>
+    <div class="boot__foot">
+      <span id="bootPct">00</span>
+      <span id="bootStage">CALIBRATING</span>
+    </div>
+    <p class="boot__enter" id="bootHint">点击任意处进入档案空间</p>
+  </div>
+</div>
+
+<!-- ======== 档案详情层 ======== -->
+<div class="rec" id="rec" hidden>
+  <div class="rec__back" id="recBack"></div>
+  <div class="rec__box" role="dialog" aria-modal="true" aria-label="藏品档案">
+    <header class="rec__top">
+      <p class="rec__no"><i>RECORD</i><b id="rIdx">01</b><em>/ 14</em></p>
+      <p class="rec__lvl" id="rLevel">国家级</p>
+      <button type="button" class="rec__x" id="rClose">关闭 <i>ESC</i></button>
+    </header>
+
+    <div class="rec__scroll" id="recScroll">
+      <div class="rec__body">
+        <div class="rec__paper" id="rPaper"></div>
+
+        <div class="rec__meta">
+          <p class="rec__kick">ARCHIVE RECORD · 档案条目</p>
+          <h2 class="rec__name" id="rName">—</h2>
+          <p class="rec__comp" id="rComp">—</p>
+          <dl class="rec__list" id="rList"></dl>
+          <div class="rec__foot">
+            <div class="rec__qr" id="rQR"></div>
+            <div class="rec__code">
+              <span>防伪码 / VERIFY</span>
+              <b id="rVerify">——</b>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <nav class="rec__nav">
+      <button type="button" id="rPrev">← 上一件</button>
+      <span id="rHint">ESC 返回空间</span>
+      <button type="button" id="rNext">下一件 →</button>
+    </nav>
+  </div>
+</div>
+
+<script src="js/data.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
