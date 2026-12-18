@@ -4,7 +4,7 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="theme-color" content="#06070a" />
-<meta name="description" content="辽宁理工学院 计算机与人工智能学院 · 荣誉藏品馆：14 件学科竞赛证书以三维档案节点形式存档，可核验、可检索。" />
+<meta name="description" content="辽宁理工学院 计算机与人工智能学院 · 荣誉藏品馆：20 件学科竞赛获奖证书以原件扫描形式存档，可核验、可检索。" />
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%2306070a'/%3E%3Cpath d='M16 4 27 10.2v11.6L16 28 5 21.8V10.2L16 4Z' fill='none' stroke='%23c9a86b' stroke-width='1.4'/%3E%3Ccircle cx='16' cy='16' r='2.6' fill='%23c9a86b'/%3E%3C/svg%3E" />
 <title>荣誉藏品馆 · 空间档案终端 — 辽宁理工学院 计算机与人工智能学院</title>
 <link rel="stylesheet" href="css/style.css" />
@@ -40,8 +40,8 @@
   <section class="hud__tel hud__id--tr" aria-label="系统遥测">
     <p class="cap">TELEMETRY</p>
     <div class="tel">
-      <div class="tel__cell tel__cell--wide"><b id="tDepth">01/14</b><span>RECORD</span></div>
-      <div class="tel__cell"><b id="tNodes">14</b><span>TOTAL</span></div>
+      <div class="tel__cell tel__cell--wide"><b id="tDepth">01/20</b><span>RECORD</span></div>
+      <div class="tel__cell"><b id="tNodes">20</b><span>TOTAL</span></div>
       <div class="tel__cell"><b id="tFps">60</b><span>FPS</span></div>
       <div class="tel__cell tel__cell--wide"><b id="tClock">00:00:00</b><span>LOCAL</span></div>
     </div>
@@ -50,17 +50,18 @@
   <aside class="hud__flt hud__id--ml" aria-label="级别筛选">
     <p class="cap">FILTER · 级别</p>
     <div class="flt" id="filters">
-      <button type="button" class="chip is-on" data-level="all">全部<span>14</span></button>
-      <button type="button" class="chip" data-level="国家级">国家级<span>09</span></button>
-      <button type="button" class="chip" data-level="省级">省级<span>05</span></button>
+      <button type="button" class="chip is-on" data-level="all">全部<span>20</span></button>
+      <button type="button" class="chip" data-level="国家级">国家级<span>04</span></button>
+      <button type="button" class="chip" data-level="省级">省级<span>15</span></button>
+      <button type="button" class="chip" data-level="市级">市级<span>01</span></button>
     </div>
     <p class="hud__tip">拖拽环绕 · 滚轮推拉<br />← → 飞行切换 · ENTER 打开</p>
   </aside>
 
   <div class="hud__lock" id="lockInfo">
-    <p class="hud__lockid"><i>LOCK</i><span id="lockId">CIAC-2026-0148</span></p>
-    <p class="hud__lockname" id="lockName">李明轩</p>
-    <p class="hud__locksub" id="lockSub">全国青少年人工智能创新挑战赛 · 一等奖</p>
+    <p class="hud__lockid"><i>LOCK</i><span id="lockId">NEMCM-2026-0611</span></p>
+    <p class="hud__lockname" id="lockName">李星辰 等 3 人</p>
+    <p class="hud__locksub" id="lockSub">东北三省数学建模联赛 · 二等奖 · 省级</p>
   </div>
 
   <aside class="hud__read hud__id--mr" id="readout" aria-label="档案详情">
@@ -97,6 +98,7 @@
       <button type="button" data-g="palm">摊掌</button>
       <button type="button" data-g="one">数字 1</button>
     </div>
+    <button type="button" class="hand__retry" id="handRetry">模型 / 摄像头异常？点此重试</button>
   </aside>
 
   <p class="hprompt" id="handPrompt" hidden>
@@ -107,7 +109,7 @@
   <form class="hud__vfy hud__id--br" id="verifyForm" autocomplete="off">
     <p class="cap">VERIFY · 防伪核验</p>
     <div class="vfy">
-      <input id="vInput" type="text" inputmode="text" placeholder="A7F2-9C31-8E64" aria-label="输入防伪码或馆藏编号" />
+      <input id="vInput" type="text" inputmode="text" placeholder="A1C4-7E92-3B58" aria-label="输入防伪码或馆藏编号" />
       <button type="submit" aria-label="核验">核验</button>
     </div>
     <p class="vfy__msg" id="vRes">输入纸面右下角 12 位防伪码，或馆藏编号。</p>
@@ -139,7 +141,7 @@
   <div class="rec__back" id="recBack"></div>
   <div class="rec__box" role="dialog" aria-modal="true" aria-label="藏品档案">
     <header class="rec__top">
-      <p class="rec__no"><i>RECORD</i><b id="rIdx">01</b><em>/ 14</em></p>
+      <p class="rec__no"><i>RECORD</i><b id="rIdx">01</b><em>/ 20</em></p>
       <p class="rec__lvl" id="rLevel">国家级</p>
       <button type="button" class="rec__x" id="rClose">关闭 <i>ESC</i></button>
     </header>

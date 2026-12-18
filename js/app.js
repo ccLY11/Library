@@ -9,6 +9,32 @@
   var RAW = (window.CERTIFICATES || []).slice();
   if (!RAW.length) return;
 
+  /* ---------------- 奖状原件预载（等比缩到存档尺寸，避免每帧解码大图） ---------------- */
+  (function loadCovers() {
+    RAW.forEach(function (c) {
+      if (!c.image) return;
+      var im = new Image();
+      im.decoding = "async";
+      im.onload = function () {
+        var w = im.naturalWidth, h = im.naturalHeight;
+        if (!w || !h) return;
+        var maxW = 900;
+        if (w <= maxW) { c._img = im; return; }
+        var cv = document.createElement("canvas");
+        var s = maxW / w;
+        cv.width = Math.round(w * s);
+        cv.height = Math.round(h * s);
+        cv.getContext("2d").drawImage(im, 0, 0, cv.width, cv.height);
+        c._img = cv;
+      };
+      im.src = c.image;
+    });
+  })();
+  function coverOf(c) {
+    var im = c._img;
+    return im && (im.naturalWidth || im.width) ? im : null;
+  }
+
   /* ---------------- 工具 ---------------- */
   function $(s, r) { return (r || document).querySelector(s); }
   function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
@@ -54,6 +80,16 @@
 
   /* ---------------- 舞台参数 ---------------- */
   var CERT_W = 300, CERT_H = 424;
+  /* 奖状原件的展示板高度：按证书本身比例收紧留白，横版不致出现大片空白 */
+  var PLATE_TOP = 34, PLATE_BOT = 56;
+  function plateHeight(c) {
+    var im = coverOf(c);
+    if (!im) return CERT_H;
+    var iw = im.naturalWidth || im.width, ih = im.naturalHeight || im.height;
+    if (!iw || !ih) return CERT_H;
+    var ph = (CERT_W - 36) * ih / iw;
+    return clamp(PLATE_TOP + ph + PLATE_BOT, 268, CERT_H);
+  }
   var canvas = $("#stage");
   var ctx = canvas.getContext("2d");
 
@@ -84,25 +120,32 @@
   /* ---------------- 背景展示墙（左右两翼，中间留出 C 位，互不遮挡） ---------------- */
   var WALL = [];
   (function () {
-    var cw = 130, ch = 184, step = 168, gap = 452, rowY = 132;
-    var slots = [];
-    /* 上层：左 4 + 右 4 */
-    for (var i = 0; i < 4; i++) slots.push({ x: -(gap + i * step), y: rowY });
-    for (var i = 0; i < 4; i++) slots.push({ x: gap + i * step, y: rowY });
-    /* 下层：左 3 + 右 3 */
-    for (var i = 0; i < 3; i++) slots.push({ x: -(gap + i * step), y: -rowY });
-    for (var i = 0; i < 3; i++) slots.push({ x: gap + i * step, y: -rowY });
+    var cw = 124, ch = 176, step = 162, gap = 444, rowGap = 272;
+    var n = DATA.length;
+    var rows = Math.max(2, Math.ceil(n / 8));          /* 每排两侧各约 4 件 */
+    var pairs = Math.ceil(n / 2);                      /* 每侧件数，成对布置保证左右对称 */
+    var base = Math.floor(pairs / rows);
+    var extra = pairs - base * rows;
+    var plan = [];
+    for (var r = 0; r < rows; r++) plan.push(base + (r < extra ? 1 : 0));
 
-    for (var k = 0; k < DATA.length && k < slots.length; k++) {
-      var s0 = slots[k];
-      WALL.push({
-        i: k,
-        x: s0.x,
-        y: s0.y,
-        z: 840 + (s0.x * s0.x) / 9000,
-        yaw: Math.atan(-2 * s0.x / 9000),
-        w: cw, h: ch, p: null, a: 0
-      });
+    var idx = 0;
+    for (var ri = 0; ri < rows; ri++) {
+      var yy = ((rows - 1) / 2 - ri) * rowGap;
+      for (var side = 0; side < 2; side++) {
+        for (var k = 0; k < plan[ri]; k++) {
+          if (idx >= n) break;
+          var x = (side === 0 ? -1 : 1) * (gap + k * step);
+          WALL.push({
+            i: idx++,
+            x: x,
+            y: yy,
+            z: 840 + (x * x) / 9000,
+            yaw: Math.atan(-2 * x / 9000),
+            w: cw, h: ch, p: null, a: 0
+          });
+        }
+      }
     }
   })();
 
@@ -161,7 +204,7 @@
   function certQuad(opt) {
     var yaw = Math.sin(nowT * 0.55) * 0.085 + tilt.x * 0.16 + (drag.dx * 0.0009);
     var pitch = Math.sin(nowT * 0.42 + 1.2) * 0.03 + tilt.y * 0.10;
-    var hw = CERT_W / 2 * opt.sx, hh = CERT_H / 2;
+    var hw = CERT_W / 2 * opt.sx, hh = (opt.h || CERT_H) / 2;
     var dy = opt.dy || 0;
     var dxw = opt.dxw || 0;
     var cyw = Math.cos(yaw), syw = Math.sin(yaw);
@@ -207,9 +250,10 @@
     ctx.lineTo(g.bl.x, g.bl.y);
     ctx.closePath();
   }
-  function unitTransform(g) {
+  function unitTransform(g, h) {
+    h = h || CERT_H;
     var ax = (g.tr.x - g.tl.x) / CERT_W, ay = (g.tr.y - g.tl.y) / CERT_W;
-    var bx = (g.bl.x - g.tl.x) / CERT_H, by = (g.bl.y - g.tl.y) / CERT_H;
+    var bx = (g.bl.x - g.tl.x) / h, by = (g.bl.y - g.tl.y) / h;
     ctx.setTransform(dpr * ax, dpr * ay, dpr * bx, dpr * by, dpr * g.tl.x, dpr * g.tl.y);
   }
   function screenTransform() { ctx.setTransform(dpr, 0, 0, dpr, 0, 0); }
@@ -246,6 +290,85 @@
     }
     if (line) out.push(line);
     return out;
+  }
+
+  function fitText(text, maxW) {
+    if (ctx.measureText(text).width <= maxW) return text;
+    var s = text;
+    while (s.length > 1 && ctx.measureText(s + "…").width > maxW) s = s.slice(0, -1);
+    return s + "…";
+  }
+
+  /* ---------------- 奖状原件版面（统一窗格 · 等比内嵌 · 绝不拉伸裁切） ---------------- */
+  function drawCoverFace(c, img, W, H) {
+    var ink = "rgba(38,33,26,";
+
+    /* 双内框 */
+    ctx.strokeStyle = "rgba(126,100,56,.40)";
+    ctx.lineWidth = 0.9;
+    ctx.strokeRect(11, 11, W - 22, H - 22);
+    ctx.strokeStyle = "rgba(126,100,56,.18)";
+    ctx.lineWidth = 0.5;
+    ctx.strokeRect(15, 15, W - 30, H - 30);
+
+    /* 编号 / 防伪码 */
+    ctx.textBaseline = "alphabetic";
+    ctx.textAlign = "left";
+    ctx.fillStyle = ink + ".44)";
+    ctx.font = "4.6px " + MONO;
+    ctx.fillText("NO. " + c.id, 20, 27);
+    ctx.textAlign = "right";
+    ctx.fillText(c.verify, W - 20, 27);
+
+    /* 照片窗格：顶部编号栏与底部题签固定，中间留给原件 */
+    var ax = 18, ay = PLATE_TOP, aw = W - 36, ah = H - PLATE_TOP - PLATE_BOT;
+    ctx.strokeStyle = "rgba(126,100,56,.26)";
+    ctx.lineWidth = 0.6;
+    ctx.strokeRect(ax, ay, aw, ah);
+
+    var iw = img.naturalWidth || img.width;
+    var ih = img.naturalHeight || img.height;
+    if (iw && ih) {
+      var sc = Math.min(aw / iw, ah / ih);
+      var dw = iw * sc, dh = ih * sc;
+      var dx = ax + (aw - dw) / 2;
+      var dy = ay + (ah - dh) / 2;
+      ctx.fillStyle = "rgba(28,24,18,.16)";
+      ctx.fillRect(dx + 1.2, dy + 2.2, dw, dh);
+      ctx.drawImage(img, dx, dy, dw, dh);
+      ctx.strokeStyle = "rgba(58,48,34,.55)";
+      ctx.lineWidth = 0.6;
+      ctx.strokeRect(dx, dy, dw, dh);
+    }
+
+    /* 底部题签 */
+    var fy = H - PLATE_BOT + 10;
+    ctx.strokeStyle = "rgba(126,100,56,.30)";
+    ctx.lineWidth = 0.5;
+    ctx.beginPath();
+    ctx.moveTo(24, fy);
+    ctx.lineTo(W - 24, fy);
+    ctx.stroke();
+
+    ctx.textAlign = "left";
+    ctx.fillStyle = ink + ".82)";
+    ctx.font = "600 8px " + SANS;
+    ctx.fillText(fitText(c.name, W - 96), 24, fy + 16);
+
+    ctx.textAlign = "right";
+    ctx.fillStyle = "rgba(142,47,38,.92)";
+    ctx.font = "600 9px " + SANS;
+    ctx.fillText(c.award, W - 24, fy + 16);
+
+    ctx.textAlign = "left";
+    ctx.fillStyle = ink + ".42)";
+    ctx.font = "4.8px " + SANS;
+    ctx.fillText(fitText(c.competition, W - 112), 24, fy + 29);
+
+    ctx.textAlign = "right";
+    ctx.fillStyle = ink + ".38)";
+    ctx.font = "4.8px " + MONO;
+    ctx.fillText(c.date.replace(/\s/g, ""), W - 24, fy + 29);
   }
 
   /* ---------------- 证书纸面 ---------------- */
@@ -315,7 +438,13 @@
     ctx.stroke();
 
     /* 内容 */
-    unitTransform(g);
+    var plateH = plateHeight(c);
+    unitTransform(g, plateH);
+
+    /* 有奖状原件则走「统一窗格」版面，未加载完成时回退矢量底版 */
+    var coverNow = coverOf(c);
+    if (coverNow) drawCoverFace(c, coverNow, CERT_W, plateH);
+    else {
 
     var W = CERT_W, H = CERT_H, half = W / 2;
     var ink = "rgba(38,33,26,";
@@ -452,7 +581,7 @@
     ctx.fillStyle = "rgba(157,59,49,.72)";
     ctx.font = "5.4px " + SANS;
     ctx.textAlign = "center";
-    ctx.fillText(c.seal || "", sx, sy - 1);
+    ctx.fillText("存档章", sx, sy - 1);
     ctx.fillStyle = "rgba(157,59,49,.5)";
     ctx.font = "4px " + MONO;
     ctx.fillText("SEAL", sx, sy + 8);
@@ -467,7 +596,8 @@
     ctx.textAlign = "right";
     ctx.fillStyle = ink + ".3)";
     ctx.font = "4.4px " + MONO;
-    ctx.fillText(c.size, W - 30, 404);
+    ctx.fillText(c.level + " · 原件存档", W - 30, 404);
+    }
 
     screenTransform();
 
@@ -776,12 +906,19 @@
       ctx.save();
       ctx.globalAlpha = base;
 
-      /* 卡背（玻璃 + 纸） */
+      /* 卡背（有原件时用暗色展柜底，避免与 HUD 文字抢视觉） */
+      var hasPhoto = !!coverOf(c);
       quadPath(g);
       var grd = ctx.createLinearGradient(g.tl.x, g.tl.y, g.br.x, g.br.y);
-      grd.addColorStop(0, "rgba(252,247,236,.88)");
-      grd.addColorStop(0.55, "rgba(238,230,214,.8)");
-      grd.addColorStop(1, "rgba(214,205,186,.86)");
+      if (hasPhoto) {
+        grd.addColorStop(0, "rgba(24,27,33,.92)");
+        grd.addColorStop(0.55, "rgba(14,16,21,.9)");
+        grd.addColorStop(1, "rgba(9,11,15,.94)");
+      } else {
+        grd.addColorStop(0, "rgba(252,247,236,.88)");
+        grd.addColorStop(0.55, "rgba(238,230,214,.8)");
+        grd.addColorStop(1, "rgba(214,205,186,.86)");
+      }
       ctx.fillStyle = grd;
       ctx.fill();
 
@@ -793,44 +930,7 @@
       /* 内容 */
       if (pw > 54) {
         unitTransformWall(g, n.w, n.h);
-
-        ctx.textAlign = "center";
-        ctx.textBaseline = "alphabetic";
-        ctx.fillStyle = "rgba(60,54,44,.5)";
-        ctx.font = "7px " + MONO;
-        ctx.fillText(c.id, n.w / 2, 16);
-
-        ctx.strokeStyle = "rgba(170,138,78,.7)";
-        ctx.lineWidth = 0.9;
-        ctx.beginPath();
-        ctx.moveTo(n.w * 0.16, 26);
-        ctx.lineTo(n.w * 0.84, 26);
-        ctx.stroke();
-
-        ctx.fillStyle = "rgba(26,26,30,.94)";
-        ctx.font = "600 18px " + SANS;
-        ctx.fillText(c.name, n.w / 2, n.h * 0.5);
-
-        ctx.fillStyle = nat ? "rgba(140,52,44,.95)" : "rgba(58,62,72,.9)";
-        ctx.font = "10px " + SANS;
-        ctx.fillText(c.award, n.w / 2, n.h * 0.5 + 18);
-
-        ctx.strokeStyle = "rgba(120,108,86,.3)";
-        ctx.lineWidth = 0.6;
-        ctx.beginPath();
-        ctx.moveTo(n.w * 0.22, n.h * 0.5 + 28);
-        ctx.lineTo(n.w * 0.78, n.h * 0.5 + 28);
-        ctx.stroke();
-
-        ctx.fillStyle = "rgba(70,64,52,.4)";
-        ctx.font = "7px " + SANS;
-        ctx.fillText(pad2(n.i + 1) + " / " + pad2(DATA.length), n.w / 2, n.h - 14);
-
-        ctx.beginPath();
-        ctx.arc(n.w * 0.75, n.h * 0.78, 13, 0, Math.PI * 2);
-        ctx.strokeStyle = "rgba(157,59,49,.42)";
-        ctx.lineWidth = 1.3;
-        ctx.stroke();
+        drawWallFace(c, n, nat);
 
         /* 全息扫描 */
         ctx.strokeStyle = "rgba(120,190,230,.30)";
@@ -860,6 +960,49 @@
     ctx.setTransform(dpr * ax, dpr * ay, dpr * bx, dpr * by, dpr * g.tl.x, dpr * g.tl.y);
   }
 
+  /* 展示墙卡片：有原件走「暗底展窗 + 等比内嵌」，未加载时回退文字版 */
+  function drawWallFace(c, n, nat) {
+    var w = n.w, h = n.h;
+    var img = coverOf(c);
+
+    if (img) {
+      var px = 5, py = 5, pw = w - 10, ph = h - 24;
+      ctx.fillStyle = "rgba(4,5,8,.62)";
+      ctx.fillRect(px, py, pw, ph);
+
+      var iw = img.naturalWidth || img.width;
+      var ih = img.naturalHeight || img.height;
+      if (iw && ih) {
+        var sc = Math.min(pw / iw, ph / ih);
+        var dw = iw * sc, dh = ih * sc;
+        ctx.drawImage(img, px + (pw - dw) / 2, py + (ph - dh) / 2, dw, dh);
+      }
+
+      ctx.strokeStyle = "rgba(201,168,107,.42)";
+      ctx.lineWidth = 0.7;
+      ctx.strokeRect(px, py, pw, ph);
+
+      ctx.textAlign = "center";
+      ctx.textBaseline = "alphabetic";
+      ctx.fillStyle = nat ? "rgba(233,214,171,.92)" : "rgba(206,214,226,.82)";
+      ctx.font = "600 8.5px " + SANS;
+      ctx.fillText(fitText(c.award + " · " + c.name, w - 12), w / 2, h - 7);
+      return;
+    }
+
+    ctx.textAlign = "center";
+    ctx.textBaseline = "alphabetic";
+    ctx.fillStyle = "rgba(60,54,44,.5)";
+    ctx.font = "7px " + MONO;
+    ctx.fillText(c.id, w / 2, 16);
+    ctx.fillStyle = "rgba(26,26,30,.94)";
+    ctx.font = "600 16px " + SANS;
+    ctx.fillText(c.name, w / 2, h * 0.52);
+    ctx.fillStyle = nat ? "rgba(140,52,44,.95)" : "rgba(58,62,72,.9)";
+    ctx.font = "9px " + SANS;
+    ctx.fillText(c.award, w / 2, h * 0.52 + 17);
+  }
+
   function wallHit(x, y) {
     var best = -1, bz = 1e9;
     for (var i = 0; i < WALL.length; i++) {
@@ -868,68 +1011,6 @@
       if (pointInQuad(x, y, n.p) && n.z < bz) { bz = n.z; best = n.i; }
     }
     return best;
-  }
-
-  /* ---------------- 标注（沉浸式 HUD） ---------------- */
-  function drawAnnotations(g, c, alpha) {
-    if (alpha <= 0.02) return;
-    var pw = Math.hypot(g.tr.x - g.tl.x, g.tr.y - g.tl.y);
-    if (pw < 190 || vw < 1100) return;
-
-    ctx.save();
-    ctx.globalAlpha = alpha;
-
-    function edge(side, k) {
-      var ax = g.tl.x + (g.bl.x - g.tl.x) * k;
-      var ay = g.tl.y + (g.bl.y - g.tl.y) * k;
-      if (side === "r") {
-        ax = g.tr.x + (g.br.x - g.tr.x) * k;
-        ay = g.tr.y + (g.br.y - g.tr.y) * k;
-      }
-      return { x: ax, y: ay };
-    }
-
-    function leader(anchor, side, len, t1, t2) {
-      var dir = side === "r" ? 1 : -1;
-      var ex = anchor.x + dir * 52;
-      var ey = anchor.y;
-      var fx = ex + dir * len;
-      ctx.strokeStyle = "rgba(201,168,107,.5)";
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.moveTo(anchor.x - dir * 12, anchor.y);
-      ctx.lineTo(ex, ey);
-      ctx.lineTo(fx, ey);
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.arc(anchor.x, anchor.y, 1.8, 0, Math.PI * 2);
-      ctx.fillStyle = "rgba(233,214,171,.9)";
-      ctx.fill();
-      /* 端点小竖线 */
-      ctx.beginPath();
-      ctx.moveTo(fx, ey - 3);
-      ctx.lineTo(fx, ey + 3);
-      ctx.stroke();
-
-      ctx.textAlign = dir > 0 ? "left" : "right";
-      var tx = fx + dir * 7;
-      ctx.lineWidth = 3;
-      ctx.strokeStyle = "rgba(5,6,9,.7)";
-      ctx.lineJoin = "round";
-      ctx.font = "8px " + MONO;
-      ctx.strokeText(t1, tx, ey - 6);
-      ctx.fillStyle = "rgba(242,238,230,.38)";
-      ctx.fillText(t1, tx, ey - 6);
-      ctx.font = "10px " + MONO;
-      ctx.strokeText(t2, tx, ey + 13);
-      ctx.fillStyle = "rgba(233,214,171,.92)";
-      ctx.fillText(t2, tx, ey + 13);
-    }
-
-    leader(edge("l", 0.16), "l", 88, "ARCHIVE ID", c.id);
-    leader(edge("l", 0.63), "l", 88, "ISSUED", c.date.replace(/\s/g, ""));
-
-    ctx.restore();
   }
 
   /* 证书背后的扫描光环 */
@@ -1045,18 +1126,17 @@
       swap.t = Math.min(1, swap.t + dt / 0.72);
       var e = easeInOut(swap.t);
       var S = swap.side || 1;
-      drawPaper(certQuad({ sx: 1 - 0.05 * e, dy: 26 * e, dxw: -S * 86 * e, alpha: 1 }),
+      drawPaper(certQuad({ sx: 1 - 0.05 * e, dy: 26 * e, dxw: -S * 86 * e, h: plateHeight(DATA[swap.from]), alpha: 1 }),
         DATA[swap.from],
         { alpha: (1 - e) * swap.fromA * boot * hclear, scan: null });
-      drawPaper(certQuad({ sx: 0.95 + 0.05 * e, dy: -40 * (1 - e), dxw: S * 118 * (1 - e), alpha: 1 }),
+      drawPaper(certQuad({ sx: 0.95 + 0.05 * e, dy: -40 * (1 - e), dxw: S * 118 * (1 - e), h: plateHeight(DATA[cur]), alpha: 1 }),
         DATA[cur],
         { alpha: e * boot * hclear, scan: 1 - e });
       if (swap.t >= 1) swap = null;
     } else {
-      var g0 = certQuad({ sx: 1, dy: 0, alpha: 1 });
+      var g0 = certQuad({ sx: 1, dy: 0, h: plateHeight(DATA[cur]), alpha: 1 });
       lastQuad = g0;
       drawPaper(g0, DATA[cur], { alpha: boot * hclear, scan: boot < 1 ? boot : null });
-      drawAnnotations(g0, DATA[cur], boot * hclear * (1 - Math.min(1, drag.dx ? Math.abs(drag.dx) / 120 : 0) * 0.5));
     }
     if (swap) lastQuad = null;
 
@@ -1097,6 +1177,8 @@
   function buildRail() {
     var box = $("#index");
     if (!box) return;
+    var tNodes = $("#tNodes");
+    if (tNodes) tNodes.textContent = pad2(DATA.length);
     box.innerHTML = "";
     ELS = [];
     DATA.forEach(function (c, i) {
@@ -1139,11 +1221,10 @@
     var rd = $("#rdList"), rc = $("#rdCode");
     if (rd) {
       rd.innerHTML = [
-        ["指导教师", c.teacher],
-        ["签发机构", c.issuer],
-        ["签发日期", c.date],
-        ["成品规格", c.size],
-        ["纸面工艺", c.paper]
+        ["项目", c.project],
+        ["教师", c.teacher],
+        ["签发", c.issuer],
+        ["日期", c.date]
       ].map(function (p) {
         return "<div><dt>" + esc(p[0]) + "</dt><dd>" + esc(p[1]) + "</dd></div>";
       }).join("");
@@ -1225,18 +1306,33 @@
     else if (e.key === " ") { openRec(cur); e.preventDefault(); }
   });
 
-  /* ---------------- 筛选 ---------------- */
-  Array.prototype.forEach.call(document.querySelectorAll("#filters .chip"), function (btn) {
-    btn.addEventListener("click", function () {
-      Array.prototype.forEach.call(document.querySelectorAll("#filters .chip"), function (b) {
-        b.classList.toggle("is-on", b === btn);
+  /* ---------------- 筛选（按数据实际级别与数量生成） ---------------- */
+  (function buildFilters() {
+    var box = $("#filters");
+    if (!box) return;
+    var order = ["all", "国家级", "省级", "市级"];
+    box.innerHTML = order.map(function (lv) {
+      var n = lv === "all"
+        ? DATA.length
+        : DATA.filter(function (c) { return c.level === lv; }).length;
+      if (lv !== "all" && !n) return "";
+      return '<button type="button" class="chip' + (lv === "all" ? " is-on" : "") +
+        '" data-level="' + esc(lv) + '">' + (lv === "all" ? "全部" : esc(lv)) +
+        "<span>" + pad2(n) + "</span></button>";
+    }).join("");
+
+    Array.prototype.forEach.call(box.querySelectorAll(".chip"), function (btn) {
+      btn.addEventListener("click", function () {
+        Array.prototype.forEach.call(box.querySelectorAll(".chip"), function (b) {
+          b.classList.toggle("is-on", b === btn);
+        });
+        filter = btn.getAttribute("data-level");
+        paintRail();
+        var list = visibleList();
+        if (list.length && list.indexOf(cur) < 0) go(list[0], 1);
       });
-      filter = btn.getAttribute("data-level");
-      paintRail();
-      var list = visibleList();
-      if (list.length && list.indexOf(cur) < 0) go(list[0], 1);
     });
-  });
+  })();
 
   /* ---------------- 防伪核验 ---------------- */
   var vForm = $("#verifyForm"), vInput = $("#vInput"), vRes = $("#vRes");
@@ -1280,6 +1376,13 @@
       rList = $("#rList"), rQR = $("#rQR"), rVerify = $("#rVerify"), rPaper = $("#rPaper");
 
   function paperHTML(c) {
+    /* 有奖状原件时，档案层直接展示扫描图（等比、不裁切） */
+    if (c.image) {
+      return '<figure class="paper paper--photo">' +
+        '<img src="' + esc(c.image) + '" alt="' + esc(c.competition + " · " + c.award) + '" />' +
+        '<figcaption class="paper__tag">' + esc(c.id) + '</figcaption>' +
+      '</figure>';
+    }
     return '<article class="paper">' +
       '<span class="paper__rule"></span>' +
       '<span class="paper__no">' + esc(c.id) + '</span>' +
@@ -1300,7 +1403,7 @@
       '<p class="paper__text">' + esc(c.text) + '</p>' +
       '<div class="paper__foot">' +
         '<div class="paper__iss"><b>' + esc(c.issuer) + '</b><span>' + esc(c.date) + '</span></div>' +
-        '<div class="paper__seal"><span>' + esc(c.seal) + '</span></div>' +
+        '<div class="paper__seal"><span>存档章</span></div>' +
       '</div>' +
     '</article>';
   }
@@ -1321,13 +1424,12 @@
       ["赛事名称", c.competition],
       ["获奖奖项", c.award],
       ["奖项级别", c.level],
-      ["获奖人", c.name],
+      ["获奖成员", c.team],
+      ["项目作品", c.project],
       ["指导教师", c.teacher],
       ["签发机构", c.issuer],
       ["签发日期", c.date],
-      ["成品规格", c.size],
-      ["纸面工艺", c.paper],
-      ["装帧工艺", c.craft]
+      ["存档形式", "奖状原件 · 高清扫描存档"]
     ].map(function (p) {
       return "<div><dt>" + esc(p[0]) + "</dt><dd>" + esc(p[1]) + "</dd></div>";
     }).join("");
@@ -1354,7 +1456,9 @@
     clear: 0, lit: 0, certA: 0, certIdx: -1,
     stars: [], drop: null, lastFire: "", fired: {},
     star0: 0, core0: 0, sky0: 0,
-    hands: null, stream: null, loop: false, base: "", landmarker: null
+    hands: null, stream: null, loop: false, base: "", landmarker: null,
+    modelState: "idle", camState: "idle", camTimer: 0, modTimer: 0,
+    modelPct: 0, modelBytes: 0, bufPromise: null, warmed: false
   };
   var hBtn = $("#handBtn"), hPanel = $("#handPanel"), hVideo = $("#handVideo"),
       hSkel = $("#handSkel"), hBadge = $("#handBadge"), hSteps = $("#handSteps"),
@@ -1463,7 +1567,11 @@
     hoverWall = -1;
     hmReset();
     hmSetPhase("idle");
-    hmBadgeSet("CAMERA · 待启动");
+    if (HM.camState !== "ok") HM.camState = "idle";
+    if (!HM.landmarker && HM.modelState !== "loading") HM.modelState = "idle";
+    hmStatus();
+    /* 模型与摄像头并行启动：模型不等摄像头授权 */
+    hmLoadModel();
     hmStartCam();
     lastInput = performance.now();
   }
@@ -1495,56 +1603,186 @@
       if (g) g.clearRect(0, 0, hSkel.width, hSkel.height);
     }
     HM.loop = false;
+    HM.camState = "idle";
+    clearTimeout(HM.camTimer);
+    clearTimeout(HM.modTimer);
   }
 
   /* ---------------- 摄像头与识别 ---------------- */
+  function hmStatus() {
+    if (!hBadge) return;
+    var m = HM.modelState, c = HM.camState;
+    if (m === "loading") {
+      var txt = "模型加载中 …";
+      if (HM.modelPct > 0) txt = "模型加载 " + Math.round(HM.modelPct * 100) + "%";
+      else if (HM.modelBytes > 0) txt = "模型加载 " + (HM.modelBytes / 1048576).toFixed(1) + "MB";
+      hBadge.textContent = c === "fail" ? txt + " · 摄像头不可用" : txt;
+      return;
+    }
+    if (m === "fail") { hBadge.textContent = "模型加载失败 · 可手动触发"; return; }
+    if (m === "ok") {
+      if (c === "asking") { hBadge.textContent = "模型就绪 · 等待摄像头授权"; return; }
+      if (c === "fail") { hBadge.textContent = "模型就绪 · 摄像头不可用"; return; }
+      if (c === "ok") return;  /* 识别结果会持续刷新 */
+    }
+    hBadge.textContent = "CAMERA · 待启动";
+  }
+
   function hmStartCam() {
-    if (HM.stream) return;
+    if (HM.stream) { HM.camState = "ok"; return; }
     var md = navigator.mediaDevices;
-    if (!md || !md.getUserMedia) { hmBadgeSet("无摄像头 · 可用手动触发"); return; }
-    hmBadgeSet("CAMERA · 请求权限");
+    if (!md || !md.getUserMedia || !window.isSecureContext) {
+      HM.camState = "fail";
+      hmStatus();
+      return;
+    }
+    HM.camState = "asking";
+    hmStatus();
+    clearTimeout(HM.camTimer);
+    HM.camTimer = setTimeout(function () {
+      if (HM.camState === "asking") { HM.camState = "fail"; hmStatus(); }
+    }, 12000);
     md.getUserMedia({ video: { width: 640, height: 480, facingMode: "user" }, audio: false })
       .then(function (s) {
+        clearTimeout(HM.camTimer);
+        HM.camState = "ok";
         HM.stream = s;
         if (hVideo) {
           hVideo.srcObject = s;
           var pr = hVideo.play();
           if (pr && pr.catch) pr.catch(function () {});
         }
-        hmBadgeSet("CAMERA · 加载识别模型");
-        hmLoadModel();
+        hmStatus();
+        if (HM.landmarker) hmStartLoop();
       })
-      .catch(function () { hmBadgeSet("摄像头未授权 · 可用手动触发"); });
+      .catch(function () {
+        clearTimeout(HM.camTimer);
+        HM.camState = "fail";
+        hmStatus();
+      });
   }
 
   /* 本地内置 MediaPipe Tasks Vision（vendor/vision），无需外网 */
-  function hmLoadModel() {
-    if (HM.landmarker) { hmStartLoop(); return; }
-    var root = new URL("vendor/vision/", location.href).href;
-    var wasmBase = root.replace(/\/+$/, "");
-    hmBadgeSet("CAMERA · 加载本地模型");
-    import(root + "vision_bundle.js").then(function (vision) {
-      return vision.FilesetResolver.forVisionTasks(wasmBase).then(function (fileset) {
-        function make(delegate) {
-          return vision.HandLandmarker.createFromOptions(fileset, {
-            baseOptions: { modelAssetPath: root + "hand_landmarker.task", delegate: delegate },
-            runningMode: "VIDEO",
-            numHands: 1,
-            minHandDetectionConfidence: 0.55,
-            minHandPresenceConfidence: 0.55,
-            minTrackingConfidence: 0.5
-          });
+  var HM_CACHE = "cert-vision-v1";
+  /* 模型缓存：首次写入 Cache Storage，二次进入直接命中，不再走网络 */
+  function hmCacheMatch(url) {
+    if (!window.caches) return Promise.resolve(null);
+    return caches.open(HM_CACHE).then(function (c) { return c.match(url); }).catch(function () { return null; });
+  }
+  function hmCachePut(url, buf) {
+    if (!window.caches) return;
+    caches.open(HM_CACHE).then(function (c) {
+      return c.put(url, new Response(buf));
+    }).catch(function () {});
+  }
+  /* 流式下载 + 进度回传：慢网下也能看到真实进度，而不是一直停在“加载中” */
+  function hmAssetBuffer(url, onProgress) {
+    return hmCacheMatch(url).then(function (hit) {
+      if (hit) return hit.arrayBuffer();
+      return fetch(url, { cache: "force-cache" }).then(function (res) {
+        if (!res.ok) throw new Error("资源不可用 HTTP " + res.status);
+        var total = parseInt(res.headers.get("content-length") || "0", 10);
+        if (!res.body || !res.body.getReader) {
+          return res.arrayBuffer().then(function (buf) { hmCachePut(url, buf); return buf; });
         }
-        return make("GPU").catch(function () { return make("CPU"); });
+        var reader = res.body.getReader(), chunks = [], got = 0;
+        return (function pump() {
+          return reader.read().then(function (r) {
+            if (r.done) {
+              var all = new Uint8Array(got), off = 0;
+              for (var i = 0; i < chunks.length; i++) { all.set(chunks[i], off); off += chunks[i].length; }
+              hmCachePut(url, all.buffer);
+              return all.buffer;
+            }
+            chunks.push(r.value);
+            got += r.value.length;
+            if (onProgress) onProgress(total ? got / total : 0, got);
+            return pump();
+          });
+        })();
       });
+    });
+  }
+
+  function hmSimdOk() {
+    try {
+      return WebAssembly.validate(new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0, 1, 5, 1, 96, 0, 1, 123,
+        3, 2, 1, 0, 10, 10, 1, 8, 0, 65, 0, 253, 15, 253, 98, 11]));
+    } catch (e) { return false; }
+  }
+  /* 直接给定 wasm 文件，只用一份，省去运行时的能力探测与重复下载 */
+  function hmFileset(base) {
+    var simd = hmSimdOk();
+    return {
+      wasmLoaderPath: base + "/" + (simd ? "vision_wasm_internal.js" : "vision_wasm_nosimd_internal.js"),
+      wasmBinaryPath: base + "/" + (simd ? "vision_wasm_internal.wasm" : "vision_wasm_nosimd_internal.wasm")
+    };
+  }
+  function hmModelBuffer() {
+    if (HM.bufPromise) return HM.bufPromise;
+    var url = new URL("vendor/vision/hand_landmarker.task", location.href).href;
+    HM.bufPromise = hmAssetBuffer(url, function (p, got) {
+      HM.modelPct = p;
+      HM.modelBytes = got;
+      hmStatus();
+    }).catch(function (err) {
+      HM.bufPromise = null;
+      throw err;
+    });
+    return HM.bufPromise;
+  }
+
+  function hmLoadModel() {
+    if (HM.landmarker) { HM.modelState = "ok"; hmStartLoop(); return; }
+    if (HM.modelState === "loading") return;
+    HM.modelState = "loading";
+    HM.modelPct = 0;
+    HM.modelBytes = 0;
+    hmStatus();
+    clearTimeout(HM.modTimer);
+    HM.modTimer = setTimeout(function () {
+      if (HM.modelState === "loading") { HM.modelState = "fail"; hmStatus(); }
+    }, 180000);
+    var root = new URL("vendor/vision/", location.href).href.replace(/\/+$/, "");
+    /* 模型下载与运行时脚本并行，缩短总等待 */
+    Promise.all([hmModelBuffer(), import(root + "/vision_bundle.js")]).then(function (r) {
+      var vision = r[1];
+      var modelBuf = new Uint8Array(r[0]);
+      function make(delegate) {
+        return vision.HandLandmarker.createFromOptions(hmFileset(root), {
+          baseOptions: { modelAssetBuffer: modelBuf.slice(), delegate: delegate },
+          runningMode: "VIDEO",
+          numHands: 1,
+          minHandDetectionConfidence: 0.55,
+          minHandPresenceConfidence: 0.55,
+          minTrackingConfidence: 0.5
+        });
+      }
+      return make("GPU").catch(function () { return make("CPU"); });
     }).then(function (lm) {
+      clearTimeout(HM.modTimer);
+      HM.modelState = "ok";
+      HM.modelPct = 1;
       HM.landmarker = lm;
-      hmBadgeSet("识别中 · 举起一只手");
+      hmStatus();
       hmStartLoop();
     }).catch(function (err) {
-      hmBadgeSet("模型加载失败 · 可手动触发");
+      clearTimeout(HM.modTimer);
+      HM.modelState = "fail";
+      hmStatus();
       console.warn("[hand] model:", err && err.message ? err.message : err);
     });
+  }
+
+  /* 空闲预热：进入馆内后先把模型与 wasm 取好，点开手部识别即可用 */
+  function hmWarmUp() {
+    if (HM.warmed || HM.landmarker || HM.modelState === "loading") return;
+    var conn = navigator.connection || navigator.mozConnection || {};
+    if (conn.saveData) return;
+    HM.warmed = true;
+    var run = function () { hmLoadModel(); };
+    if (window.requestIdleCallback) requestIdleCallback(run, { timeout: 2500 });
+    else setTimeout(run, 1200);
   }
 
   function hmStartLoop() {
@@ -2181,7 +2419,7 @@
       HM.certA = Math.min(1, HM.certA + dt / 0.7);
     }
     if (HM.certA > 0.01) {
-      var cq = certQuad({ sx: 0.96 + 0.04 * HM.certA, dy: 0, dxw: 0, alpha: 1 });
+      var cq = certQuad({ sx: 0.96 + 0.04 * HM.certA, dy: 0, dxw: 0, h: plateHeight(DATA[cur]), alpha: 1 });
       drawPaper(cq, DATA[cur], {
         alpha: HM.certA,
         scan: HM.certA < 0.99 ? HM.certA : null
@@ -2246,6 +2484,26 @@
       b.addEventListener("click", function () { hmFire(b.getAttribute("data-g")); });
     });
   }
+  var hRetry = $("#handRetry");
+  if (hRetry) {
+    hRetry.addEventListener("click", function () {
+      if (HM.stream) {
+        HM.stream.getTracks().forEach(function (t) { t.stop(); });
+        HM.stream = null;
+      }
+      if (hVideo) hVideo.srcObject = null;
+      clearTimeout(HM.camTimer);
+      clearTimeout(HM.modTimer);
+      HM.camState = "idle";
+      HM.modelState = "idle";
+      HM.modelPct = 0;
+      HM.modelBytes = 0;
+      HM.loop = false;
+      hmStatus();
+      hmLoadModel();
+      hmStartCam();
+    });
+  }
 
   /* ---------------- 启动 ---------------- */
   var bootEl = $("#boot"), bootLog = $("#bootLog"), bootBar = $("#bootBar"),
@@ -2293,6 +2551,8 @@
     setTimeout(function () { bootEl.hidden = true; }, 900);
     paintLock();
     lastInput = performance.now();
+    /* 空闲时预取手部识别模型，点开面板即用 */
+    setTimeout(hmWarmUp, 600);
   }
   bootEl.addEventListener("click", function () {
     if (!booted) {

@@ -432,7 +432,7 @@ svg { display: block; }
 .idx {
   position: relative;
   flex: 1 1 0;
-  min-width: 0;
+  min-width: 24px;
   display: flex;
   flex-direction: column;
   justify-content: flex-end;
@@ -868,6 +868,39 @@ svg { display: block; }
   box-shadow: inset 0 0 0 2px rgba(157, 59, 49, .16);
   opacity: .9;
   padding: 6%;
+}
+
+/* 奖状原件（档案层）：等比完整展示，不裁切 */
+.paper--photo {
+  margin: 0;
+  padding: 0;
+  aspect-ratio: auto;
+  background: linear-gradient(160deg, #14151a, #0b0c10);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, .55), 0 0 0 1px rgba(201, 168, 107, .22);
+}
+.paper--photo::before,
+.paper--photo::after { display: none; }
+.paper--photo img {
+  display: block;
+  width: 100%;
+  height: auto;
+  object-fit: contain;
+}
+.paper__tag {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 6px 10px;
+  font-family: var(--mono);
+  font-size: clamp(7px, .6vw, 9px);
+  letter-spacing: .18em;
+  color: rgba(233, 214, 171, .72);
+  background: linear-gradient(0deg, rgba(6, 7, 10, .9), rgba(6, 7, 10, 0));
+  text-align: right;
 }
 
 /* 档案元信息 */
@@ -1395,4 +1428,23 @@ svg { display: block; }
     flex: 1 1 0;
   }
   .rec__nav button:last-child { text-align: right; justify-content: flex-end; }
+}
+
+.hand__retry {
+  width: 240px;
+  margin-top: 6px;
+  padding: 6px 0;
+  border: 1px dashed var(--gold-dim);
+  border-radius: 2px;
+  background: rgba(6, 7, 10, .55);
+  color: var(--gold-2);
+  font-size: 9px;
+  letter-spacing: .06em;
+  cursor: pointer;
+  pointer-events: auto;
+  transition: color .2s, border-color .2s, background .2s;
+}
+.hand__retry:hover { color: #fff; border-color: var(--gold); background: rgba(201, 168, 107, .16); }
+@media (max-width: 900px) {
+  .hand__retry { width: 148px; font-size: 8px; line-height: 1.4; }
 }
